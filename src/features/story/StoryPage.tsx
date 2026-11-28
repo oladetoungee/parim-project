@@ -12,6 +12,7 @@ import {
   AiCriticsScene,
   AiTeamScene,
   DataScene,
+  ErdTogetherScene,
   MotionDropScene,
   MotionRollbackScene,
   MotionShakeScene,
@@ -25,22 +26,6 @@ import {
 } from "./panels";
 import { BoardScene, DragScene, GapsScene, RequestsPhone, RequestsScene, RulesScene, SystemScene } from "./scenes";
 
-/** The data model from Figma, drawn in from the left: the part of /v4 worth keeping. */
-function ErdScene() {
-  return (
-    <div className="flex h-full flex-col justify-center gap-6 px-12">
-      <p className="font-display text-24 tracking-[-0.02em]">
-        <span className="font-bold">ParimShift</span> <span className="font-light">data model</span>
-      </p>
-      {/* eslint-disable-next-line @next/next/no-img-element -- the core of the data model frame from Figma */}
-      <img src="/story/datamodel-core.png" alt="" width={1090} className="film-wipe block h-auto w-full" draggable={false} />
-      <p className="text-16 text-muted">
-        From the Figma file. The full model has nine tables; these are the three a drop writes to.
-      </p>
-    </div>
-  );
-}
-
 const palettes: Record<Palette, CSSProperties> = {
   blue: {
     "--story-bg": "var(--blue-600)",
@@ -52,21 +37,29 @@ const palettes: Record<Palette, CSSProperties> = {
   ink: { "--story-bg": "var(--ink)", "--story-fg": "var(--ink-text)", "--story-muted": "var(--ink-muted)" } as CSSProperties,
 };
 
-type Section = { palette: Palette; steps: number };
+/** `cover`: slides over the section before, so its colour takes over only once it has nearly covered it. */
+/** `tail`: one extra screen at the end for the next section to slide over; not part of its steps. */
+type Section = { palette: Palette; steps: number; cover?: boolean; tail?: boolean };
 
 /** The opening, the chapters, then the finale. Each entry is one section on the page. */
-function sectionsOf(list: Chapter[]): Section[] {
+function sectionsOf(list: Chapter[], book: boolean): Section[] {
   return [
     { palette: "blue", steps: 1 },
-    ...list.map((c) => ({ palette: c.palette, steps: c.steps.length })),
-    { palette: "ink", steps: 1 },
+    ...(book ? [{ palette: "white" as const, steps: 1 }] : []),
+    ...list.map((c, i) => ({
+      palette: c.palette,
+      steps: c.steps.length,
+      cover: book && c.palette === "ink",
+      tail: book && (list[i + 1]?.palette ?? "ink") === "ink",
+    })),
+    { palette: "ink", steps: 1, cover: book },
   ];
 }
 
 /** /v3 tells `chapters`; /v5 tells `bookChapters`. */
 const STORIES = {
-  plain: { chapters, sections: sectionsOf(chapters) },
-  book: { chapters: bookChapters, sections: sectionsOf(bookChapters) },
+  plain: { chapters, sections: sectionsOf(chapters, false), first: 1 },
+  book: { chapters: bookChapters, sections: sectionsOf(bookChapters, true), first: 2 },
 };
 
 /** How far you scroll for one step, in vh. */
@@ -91,9 +84,11 @@ function useScrollStory(sections: Section[]) {
       const next = refs.current.map((el, i) => {
         if (!el) return 0;
         const rect = el.getBoundingClientRect();
-        if (rect.top <= vh * 0.5) current = i;
-        const travel = rect.height - vh;
+        if (rect.top <= vh * (sections[i].cover ? 0.08 : 0.5)) current = i;
+        const travel = rect.height - vh - (sections[i].tail ? vh : 0);
         const p = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : rect.top <= 0 ? 1 : 0;
+        // Effects that follow the scroll exactly (the growing screen, the filling sentence) read --p.
+        el.style.setProperty("--p", p.toFixed(4));
         return Math.min(sections[i].steps - 1, Math.floor(p * sections[i].steps));
       });
       setActive((a) => (a === current ? a : current));
@@ -126,7 +121,7 @@ const COUNTDOWN = 6;
  * at the end. Without it this is /v3, unchanged.
  */
 export function StoryPage({ book = false }: { book?: boolean }) {
-  const { chapters, sections } = book ? STORIES.book : STORIES.plain;
+  const { chapters, sections, first } = book ? STORIES.book : STORIES.plain;
   const { refs, active, steps } = useScrollStory(sections);
   const sound = useRef<FilmSound | null>(null);
   const [soundOn, setSoundOn] = useState(false);
@@ -149,19 +144,27 @@ export function StoryPage({ book = false }: { book?: boolean }) {
     >
       <StoryBar sound={book ? { on: soundOn, toggle: toggleSound } : undefined} />
       <main>
-        <Opening ref={register(0)} />
+        <Opening ref={register(0)} grow={book} />
+        {book ? <IntroFill ref={register(1)} /> : null}
         {chapters.map((chapter, i) => (
           <ChapterSection
             key={chapter.id}
-            ref={register(i + 1)}
+            ref={register(i + first)}
             chapter={chapter}
-            step={steps[i + 1]}
-            on={active === i + 1}
-            reached={active >= i + 1}
+            step={steps[i + first]}
+            on={active === i + first}
+            reached={active >= i + first}
+            cover={book && chapter.palette === "ink"}
+            tail={book && (chapters[i + 1]?.palette ?? "ink") === "ink"}
             onTurn={book ? flip : undefined}
           />
         ))}
-        <Finale ref={register(sections.length - 1)} auto={book && active === sections.length - 1} onLeave={stopSound} />
+        <Finale
+          ref={register(sections.length - 1)}
+          cover={book}
+          auto={book && active === sections.length - 1}
+          onLeave={stopSound}
+        />
       </main>
     </div>
   );
@@ -186,7 +189,14 @@ function StoryBar({ sound }: { sound?: { on: boolean; toggle: () => void } }) {
       <nav aria-label="Main" className="flex items-center gap-2">
         {sound ? (
           <button type="button" onClick={sound.toggle} aria-pressed={sound.on} className={cn(pill, outline)}>
-            {sound.on ? "Sound on" : "Turn on sound"}
+            {sound.on ? (
+              "Sound on"
+            ) : (
+              <>
+                <span className="sm:hidden">Sound</span>
+                <span className="hidden sm:inline">Turn on sound</span>
+              </>
+            )}
           </button>
         ) : null}
         <a href={FIGMA_URL} target="_blank" rel="noreferrer" className={cn(pill, outline, "hidden sm:inline-flex")}>
@@ -202,9 +212,49 @@ function StoryBar({ sound }: { sound?: { on: boolean; toggle: () => void } }) {
 
 /* ---------- The opening: plays on its own ---------- */
 
-function Opening({ ref }: { ref: (el: HTMLElement | null) => void }) {
+/**
+ * `grow` (/v5): the opening holds for one more screen of scrolling, and as
+ * you scroll the words and the scattered screens fade while one board rises
+ * from below and widens until it nearly fills the screen.
+ */
+function Opening({ ref, grow = false }: { ref: (el: HTMLElement | null) => void; grow?: boolean }) {
+  if (grow) {
+    return (
+      <section ref={ref} aria-labelledby="story-opening" className="story-snap relative h-[200vh]">
+        <div className="sticky top-0 h-dvh overflow-hidden">
+          <div className="absolute inset-0" style={{ opacity: "clamp(0, calc(1 - var(--p, 0) * 2.2), 1)" }}>
+            <OpeningWords />
+            <Montage />
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-[4vh] mx-auto w-[min(92vw,1240px)] origin-bottom"
+            style={{
+              opacity: "clamp(0, calc(var(--p, 0) * 4 - 0.2), 1)",
+              transform: "translateY(calc((1 - var(--p, 0)) * 55vh)) scale(calc(0.55 + var(--p, 0) * 0.45))",
+            }}
+          >
+            <div style={{ boxShadow: "0 40px 120px -30px rgb(0 0 0 / 0.5)" }} className="rounded-[14px]">
+              <BrowserFrame path="/schedule" width={W} height={H}>
+                <BoardScene bare />
+              </BrowserFrame>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section ref={ref} aria-labelledby="story-opening" className="story-snap relative h-dvh overflow-hidden">
+      <OpeningWords />
+      <Montage />
+    </section>
+  );
+}
+
+function OpeningWords() {
+  return (
+    <>
       <h1 id="story-opening" className="sr-only">
         {opening.hello.join(" ")} {opening.why.join(" ")} {opening.name.join("")}.
       </h1>
@@ -240,7 +290,64 @@ function Opening({ ref }: { ref: (el: HTMLElement | null) => void }) {
           <ScrollCue delay={6300} />
         </div>
       </div>
-      <Montage />
+    </>
+  );
+}
+
+const fill: { text: string; img?: string }[] =
+  "I went through Parim's event module and how your customers talk about staffing a race day, then built a slice of it: the board, the design system and the data underneath."
+    .split(" ")
+    .map((text) => ({
+      text,
+      img:
+        text === "board,"
+          ? "/story/cards-light.png"
+          : text === "system"
+            ? "/story/colour.png"
+            : text === "data"
+              ? "/story/datamodel-core.png"
+              : undefined,
+    }));
+
+/**
+ * /v5 only. One sentence that fills in word by word as you scroll, with
+ * small pictures of the work sitting between the words. The reader sets
+ * the pace.
+ */
+function IntroFill({ ref }: { ref: (el: HTMLElement | null) => void }) {
+  const n = fill.length;
+  return (
+    <section ref={ref} aria-label="What I built" className="story-snap relative h-[180vh]">
+      <div className="sticky top-0 flex h-dvh items-center px-5 md:px-8 lg:px-16">
+        <p className="sr-only">{fill.map((w) => w.text).join(" ")}</p>
+        <p
+          aria-hidden="true"
+          className="max-w-[30ch] font-display text-[clamp(1.9rem,4.2vw,4.25rem)] leading-[1.12] font-light tracking-[-0.03em]"
+        >
+          {fill.map((w, i) => {
+            const mark = w.text.match(/[:,.]$/)?.[0] ?? "";
+            return (
+              <span key={i}>
+                <span style={{ opacity: `clamp(0.14, calc(var(--p, 0) * ${n * 1.35} - ${i}), 1)` }}>
+                  {mark ? w.text.slice(0, -1) : w.text}
+                  {w.img ? (
+                    <>
+                      {" "}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail between the words */}
+                      <img
+                        src={w.img}
+                        alt=""
+                        className="inline-block h-[0.82em] w-[1.9em] rounded-[0.18em] object-cover object-left-top align-[-0.06em] ring-1 ring-[var(--stone-200)]"
+                      />
+                    </>
+                  ) : null}
+                  {mark}
+                </span>{" "}
+              </span>
+            );
+          })}
+        </p>
+      </div>
     </section>
   );
 }
@@ -311,8 +418,14 @@ function ChapterSection({
   on,
   reached,
   onTurn,
+  cover = false,
+  tail = false,
 }: {
   ref: (el: HTMLElement | null) => void;
+  /** /v5, black chapters: slide up over the end of the chapter before, like a page laid on top. */
+  cover?: boolean;
+  /** /v5: one more screen at the end, for the black chapter after this one to slide over. */
+  tail?: boolean;
   chapter: Chapter;
   step: number;
   /** Set in book mode: steps turn like pages, and this plays the sound. */
@@ -355,7 +468,17 @@ function ChapterSection({
   }, [leaf.turns]);
 
   return (
-    <section ref={ref} aria-labelledby={headingId} className="relative" style={{ height: `${n * STEP_VH + 100}vh` }}>
+    <section
+      ref={ref}
+      aria-labelledby={headingId}
+      className={cn("relative", cover && "z-10 -mt-[100vh] rounded-t-[36px] bg-[var(--ink)] text-[var(--ink-text)]")}
+      style={{
+        height: `${n * STEP_VH + 100 + (tail ? 100 : 0)}vh`,
+        boxShadow: cover ? "0 -30px 80px rgb(0 0 0 / 0.25)" : undefined,
+        // Its own colours, so it reads right while it is still sliding in over the page before.
+        ...(cover ? palettes.ink : {}),
+      }}
+    >
       {/* One snap point per step, so a flick of the wheel lands on the next one. */}
       {chapter.steps.map((_, i) => (
         <span
@@ -366,7 +489,19 @@ function ChapterSection({
         />
       ))}
       <div className="sticky top-0 flex h-dvh flex-col justify-center gap-5 px-5 pt-16 pb-6 md:px-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,min(54vw,800px))_minmax(0,0.9fr)] lg:items-center lg:gap-10 lg:pt-0 lg:pb-0">
-        <div id={headingId} className={cn("max-w-md", enter)}>
+        <div
+          id={headingId}
+          className={cn(
+            "max-w-md",
+            book
+              ? // The title comes into focus as its chapter takes over the screen.
+                cn(
+                  "transition-[opacity,filter,translate] duration-[900ms] ease-enter",
+                  on ? "translate-y-0 opacity-100 blur-0" : "translate-y-3 opacity-40 blur-[10px]",
+                )
+              : enter,
+          )}
+        >
           <h2 className="font-display text-32 leading-9 tracking-[-0.03em] md:text-[2.75rem] md:leading-[3rem] xl:text-[3.5rem] xl:leading-[3.5rem]">
             <span className="font-bold">{chapter.heavy}</span> <span className="font-light">{chapter.light}</span>
           </h2>
@@ -569,8 +704,25 @@ function RequestsPair({ still }: { still: boolean }) {
         style={{ color: "var(--text-primary)" }}
       >
         <Scaled width={300} height={600} className="overflow-visible">
-          <RequestsPhone step={phone} finger={finger} />
+          <RequestsPhone step={phone} finger={finger} toast={false} />
         </Scaled>
+      </div>
+      {/* The phone's message lifts off the screen and past its edge: the real product, not a picture of it. */}
+      <div
+        aria-hidden="true"
+        data-theme="light"
+        className={cn(
+          "absolute bottom-[14%] left-[-3%] w-[33%] origin-bottom-left transition-[opacity,translate,scale] duration-[600ms] ease-spring",
+          phone >= 1 ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-90 opacity-0",
+        )}
+      >
+        <div
+          className="rounded-[12px] bg-[var(--ink)] px-[6%] py-[5%] text-[clamp(0.6rem,0.95vw,0.95rem)] leading-snug text-[var(--white)]"
+          style={{ boxShadow: "0 24px 50px -12px rgb(0 0 0 / 0.5)" }}
+        >
+          <span className="block font-semibold">{phone >= 2 ? "Approved" : "Request sent"}</span>
+          {phone >= 2 ? "You're on Bar 2 at 14:00." : "Your manager will see it."}
+        </div>
       </div>
     </div>
   );
@@ -606,7 +758,7 @@ function PanelScene({ scene }: { scene: SceneId }) {
     case "data":
       return <DataScene />;
     case "erd":
-      return <ErdScene />;
+      return <ErdTogetherScene />;
     case "race":
       return <RaceScene />;
     case "stack":
@@ -623,6 +775,44 @@ function PanelScene({ scene }: { scene: SceneId }) {
 }
 
 /* ---------- Finale: straight into the product ---------- */
+
+const events = ["race days", "festivals", "concerts", "conferences", "stadiums"];
+
+/** /v5: one word in a fixed sentence keeps changing, highlighted in Parim blue. */
+function Swap() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setI((n) => (n + 1) % events.length), 1700);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <p className="mt-6 font-display text-[clamp(1.5rem,2.6vw,2.5rem)] leading-tight font-light tracking-[-0.02em]">
+      <span className="sr-only">A shift board for race days, festivals, concerts, conferences and stadiums.</span>
+      <span aria-hidden="true">
+        A shift board for{" "}
+        <span className="relative inline-grid overflow-hidden rounded-[0.2em] bg-[var(--blue-600)] px-[0.3em] align-bottom font-bold text-[var(--white)]">
+          {events.map((e, n) => (
+            <span
+              key={e}
+              className={cn(
+                "[grid-area:1/1] transition-[opacity,translate] duration-[500ms] ease-standard",
+                n === i
+                  ? "translate-y-0 opacity-100"
+                  : n === (i + events.length - 1) % events.length
+                    ? "-translate-y-full opacity-0"
+                    : "translate-y-full opacity-0",
+              )}
+            >
+              {e}
+            </span>
+          ))}
+        </span>
+        .
+      </span>
+    </p>
+  );
+}
 
 /** The ring that empties as ParimShift is about to open, with the seconds in the middle. */
 function CountdownRing({ left, total }: { left: number; total: number }) {
@@ -644,12 +834,35 @@ function CountdownRing({ left, total }: { left: number; total: number }) {
           style={{ transition: "stroke-dashoffset 1s linear" }}
         />
       </svg>
-      <span className="relative text-16 tabular">{left}</span>
+      {/* The seconds roll up like an odometer instead of swapping. */}
+      <span className="relative h-5 overflow-hidden text-16 leading-5 tabular">
+        <span
+          className="flex flex-col transition-transform duration-[450ms] ease-spring"
+          style={{ transform: `translateY(${-(total - left) * 1.25}rem)` }}
+        >
+          {Array.from({ length: total + 1 }, (_, i) => (
+            <span key={i} className="h-5">
+              {total - i}
+            </span>
+          ))}
+        </span>
+      </span>
     </span>
   );
 }
 
-function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) => void; auto?: boolean; onLeave?: () => void }) {
+function Finale({
+  ref,
+  auto = false,
+  cover = false,
+  onLeave,
+}: {
+  ref: (el: HTMLElement | null) => void;
+  auto?: boolean;
+  /** /v5: slides up over the last chapter, like the black chapters. */
+  cover?: boolean;
+  onLeave?: () => void;
+}) {
   const router = useRouter();
   const [left, setLeft] = useState<number | null>(null);
   const [stayed, setStayed] = useState(false);
@@ -680,7 +893,11 @@ function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) 
     <section
       ref={ref}
       aria-labelledby="story-finale"
-      className="story-snap flex min-h-dvh flex-col justify-center px-5 pt-24 pb-10 md:px-8"
+      className={cn(
+        "story-snap flex min-h-dvh flex-col justify-center px-5 pt-24 pb-10 md:px-8",
+        cover && "relative z-10 -mt-[100vh] rounded-t-[36px] bg-[var(--ink)] text-[var(--ink-text)]",
+      )}
+      style={cover ? { boxShadow: "0 -30px 80px rgb(0 0 0 / 0.25)", ...palettes.ink } : undefined}
     >
       <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>
@@ -692,6 +909,7 @@ function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) 
             <br />
             <span className="font-light">{finale.light}</span>
           </h2>
+          {cover ? <Swap /> : null}
           <p className="mt-6 max-w-md text-16 leading-6 text-[var(--story-muted)] md:text-20 md:leading-7">{finale.line}</p>
           <Link
             href={APP_URL}

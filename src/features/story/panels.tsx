@@ -564,3 +564,141 @@ export function AiCallsScene() {
     </div>
   );
 }
+
+/* ---------- The data model, coming together ---------- */
+
+/** Where each table sits, following the Figma data model frame, in a 1040 by 660 panel. */
+const erdPlace: Record<string, [x: number, y: number]> = {
+  event: [40, 36],
+  location: [300, 36],
+  role: [810, 36],
+  audit_log: [40, 330],
+  shift: [300, 250],
+  assignment: [560, 250],
+  staff: [810, 250],
+  shift_request: [560, 470],
+  licence: [810, 470],
+};
+
+/** Where each starts, thrown loosely across the panel: offset and tilt. */
+const erdScatter: [dx: number, dy: number, deg: number][] = [
+  [160, 120, -9],
+  [-120, 220, 7],
+  [-260, 160, 12],
+  [240, -140, -6],
+  [180, -60, 10],
+  [-220, -110, -12],
+  [-380, 90, 8],
+  [-140, -230, -7],
+  [-420, -170, 11],
+];
+
+const ERD_W = 190;
+const ROW = 18;
+const erdHeight = (cols: number) => 30 + Math.min(cols, 5) * ROW + 6;
+
+/** The relationships, as right-angled lines between the tables. */
+function erdLinks() {
+  const h = (name: string) => erdHeight(tables.find((t) => t.name === name)!.columns.length);
+  const [ex, ey] = erdPlace.event;
+  const [lx, ly] = erdPlace.location;
+  const [rx, ry] = erdPlace.role;
+  const [sx, sy] = erdPlace.shift;
+  const [ax, ay] = erdPlace.assignment;
+  const [tx, ty] = erdPlace.staff;
+  const [qx, qy] = erdPlace.shift_request;
+  const cy = erdPlace.licence[1];
+  const [ux, uy] = erdPlace.audit_log;
+  return [
+    `M${ex + ERD_W} ${ey + 20} H${lx}`,
+    `M${ex + ERD_W} ${ey + 46} H${ex + ERD_W + 34} V${sy + 20} H${sx}`,
+    `M${ex + 95} ${ey + h("event")} V${uy}`,
+    `M${lx + 95} ${ly + h("location")} V${sy}`,
+    `M${rx} ${ry + 20} H${ax - 40} V${sy - 24} H${sx + 140} V${sy}`,
+    `M${rx + 95} ${ry + h("role")} V${ty}`,
+    `M${sx + ERD_W} ${sy + 20} H${ax}`,
+    `M${ax + ERD_W} ${ay + 20} H${tx}`,
+    `M${sx + ERD_W} ${sy + 80} H${sx + ERD_W + 34} V${qy + 20} H${qx}`,
+    `M${tx} ${ty + 80} H${tx - 30} V${qy + 46} H${qx + ERD_W}`,
+    `M${tx + 95} ${ty + h("staff")} V${cy}`,
+    `M${ux + ERD_W} ${uy + 20} H${ux + ERD_W + 20}`,
+  ];
+}
+
+/**
+ * The nine tables start scattered, glide into the layout from the Figma
+ * data model, the relationship lines draw in, then the three tables every
+ * drop writes to light up.
+ */
+export function ErdTogetherScene() {
+  const phase = usePhases(4, 1100);
+  const links = erdLinks();
+  const hot = new Set(["shift", "assignment", "staff"]);
+  return (
+    <div className="relative h-full">
+      <svg aria-hidden="true" viewBox="0 0 1040 660" className="absolute inset-0 h-full w-full">
+        {links.map((d, i) => (
+          <path
+            key={i}
+            d={d}
+            pathLength={1}
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeWidth="1.5"
+            strokeDasharray="1"
+            style={{
+              strokeDashoffset: phase >= 2 ? 0 : 1,
+              transition: `stroke-dashoffset 800ms var(--easing-standard) ${i * 70}ms`,
+            }}
+          />
+        ))}
+      </svg>
+      {tables.map((t, i) => {
+        const [x, y] = erdPlace[t.name];
+        const [dx, dy, deg] = erdScatter[i % erdScatter.length];
+        const placed = phase >= 1;
+        const lit = phase >= 3 && hot.has(t.name);
+        return (
+          <div
+            key={t.name}
+            className={cn(
+              "absolute overflow-hidden rounded-4 border bg-canvas transition-[transform,border-color,box-shadow] ease-spring",
+              lit ? "border-accent" : "border-ink",
+            )}
+            style={{
+              left: x,
+              top: y,
+              width: ERD_W,
+              transform: placed ? "translate(0, 0) rotate(0deg)" : `translate(${dx}px, ${dy}px) rotate(${deg}deg)`,
+              transitionDuration: "900ms",
+              transitionDelay: placed && phase === 1 ? `${i * 60}ms` : "0ms",
+              boxShadow: lit ? "0 0 0 2px var(--accent-default)" : placed ? "none" : "0 12px 30px -10px rgb(0 0 0 / 0.3)",
+            }}
+          >
+            <p className="border-b border-hairline px-3 py-1.5 text-14 font-bold">{t.name}</p>
+            <ul className="px-3 py-1">
+              {t.columns.slice(0, 5).map((c) => (
+                <li key={c.name} className="flex h-[18px] items-center justify-between text-12">
+                  <span>{c.name}</span>
+                  <span className="text-muted">
+                    {c.key ? <span className="mr-1 font-medium text-accent">{c.key}</span> : null}
+                    {c.type}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <p
+        className={cn(
+          "absolute right-10 bottom-5 left-10 text-16 text-muted transition-opacity duration-slow",
+          phase >= 3 ? "opacity-100" : "opacity-0",
+        )}
+      >
+        From the Figma data model. A drop writes to <span className="font-semibold text-ink">shift</span>,{" "}
+        <span className="font-semibold text-ink">assignment</span> and <span className="font-semibold text-ink">staff</span>.
+      </p>
+    </div>
+  );
+}

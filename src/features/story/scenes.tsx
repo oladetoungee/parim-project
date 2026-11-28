@@ -615,7 +615,16 @@ function Pointer({ state }: { state: "off" | "hover" | "press" }) {
   );
 }
 
-export function RequestsPhone({ step, finger = "off" }: { step: number; finger?: "off" | "hover" | "tap" }) {
+export function RequestsPhone({
+  step,
+  finger = "off",
+  toast = true,
+}: {
+  step: number;
+  finger?: "off" | "hover" | "tap";
+  /** Off when the message is drawn outside the phone instead (it pops off the screen in /v5). */
+  toast?: boolean;
+}) {
   const asked = step >= 1;
   const approved = step >= 2;
   return (
@@ -657,6 +666,7 @@ export function RequestsPhone({ step, finger = "off" }: { step: number; finger?:
         </div>
         {/* What the worker sees after tapping, then after the manager approves. */}
         <div
+          hidden={!toast}
           className={cn(
             "absolute inset-x-4 bottom-5 rounded-8 bg-ink px-4 py-3 text-14 text-canvas shadow-lifted transition-[opacity,translate] duration-slow ease-enter",
             asked ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
