@@ -7,80 +7,158 @@ export const APP_URL = "/v3/schedule";
 
 export type Palette = "blue" | "white" | "paper" | "ink";
 
+/** Every picture the story can show. Each step names one; StoryScenes.tsx draws it. */
+export type SceneId =
+  | "board-calm"
+  | "board-places"
+  | "board-gaps"
+  | "type"
+  | "tokens"
+  | "themes"
+  | "components"
+  | "gaps"
+  | "drag"
+  | "rules"
+  | "requests"
+  | "motion-drop"
+  | "motion-rollback"
+  | "motion-shake"
+  | "motion-tokens"
+  | "data"
+  | "race"
+  | "stack"
+  | "ai-team"
+  | "ai-critics"
+  | "ai-calls";
+
+export type Step = { line: string; scene: SceneId };
+
 export type Chapter = {
   id: string;
   palette: Palette;
   /** One headline in two weights: the heavy part, then the light part. */
   heavy: string;
   light: string;
-  line: string;
+  /** Product screens sit in a browser window; everything else on a plain panel. */
+  frame: "browser" | "panel";
+  steps: Step[];
   link?: { label: string; href: string };
-  /** How many screens the chapter holds still for, one per step of its scene. */
-  steps: number;
 };
 
-export const hero = {
-  heavy: "Hi Parim,",
-  light: "I'm Gbemisola.",
-  hook: "It's race day at Riverbank. The feature race starts at two, and four shifts are still short.",
-  question: "Who do you send?",
+/** The opening plays on its own: three lines, then the name. */
+export const opening = {
+  hello: ["Hi Parim,", "I'm Gbemisola."],
+  why: ["I'd really love to work at Parim,", "so I built a little something."],
+  name: ["Parim", "Shift"],
+  under: "A shift board for one race day. Scroll and I'll walk you through it.",
 };
 
 export const chapters: Chapter[] = [
   {
-    id: "gaps",
+    id: "what",
     palette: "white",
-    heavy: "Every gap,",
-    light: "by the hour",
-    line: "42 shifts and 120 people on one board. From 14:00 to 16:00 it needs 55 people and has 48.",
-    link: { label: "Open the schedule", href: APP_URL },
-    steps: 3,
+    heavy: "This is",
+    light: "ParimShift",
+    frame: "browser",
+    steps: [
+      {
+        line: "It's a shift board for one race day. I took the idea from how your customers talk about staffing events.",
+        scene: "board-calm",
+      },
+      { line: "Picture the manager that morning: 42 shifts, six locations and 120 people on the books.", scene: "board-places" },
+      { line: "They need to see what's still uncovered, fill it fast, and never break a rule.", scene: "board-gaps" },
+    ],
   },
   {
-    id: "drag",
+    id: "design",
     palette: "paper",
-    heavy: "Drag a person",
-    light: "onto a shift",
-    line: "Mart Saar lands on Gate A straight away. If the server refuses, he goes back to the staff list.",
-    steps: 3,
-  },
-  {
-    id: "rules",
-    palette: "ink",
-    heavy: "Rules run",
-    light: "on every drop",
-    line: "Siim Mägi's SIA licence expired, so he can't go on Security. A short rest is different: you can still assign, with a reason.",
-    link: { label: "How the rules work", href: "/decisions" },
-    steps: 3,
-  },
-  {
-    id: "requests",
-    palette: "white",
-    heavy: "Workers ask.",
-    light: "You approve.",
-    line: "Mari Kask asks for Bar 2 from her phone. Approve it and she's on the shift, with an undo.",
-    link: { label: "See the requests", href: "/v3/requests" },
-    steps: 3,
-  },
-  {
-    id: "system",
-    palette: "blue",
-    heavy: "One system,",
-    light: "Figma to code",
-    line: "Every colour, size and timing is a Figma variable. status/short in Figma is --status-short in the CSS.",
+    heavy: "Design",
+    light: "came first",
+    frame: "panel",
+    steps: [
+      {
+        line: "Before any code, I set up a design system in Figma. Calm and typographic, because a schedule gets stared at for hours.",
+        scene: "type",
+      },
+      { line: "Every colour, size, space and timing is a Figma variable, with the same name in the CSS.", scene: "tokens" },
+      { line: "Light and dark are two modes of the same variables. One switch flips the file and the app.", scene: "themes" },
+      {
+        line: "Then the components, in every state. Parim's blue is the only accent, and red only ever means a conflict.",
+        scene: "components",
+      },
+    ],
     link: { label: "Open the Figma file", href: FIGMA_URL },
-    steps: 2,
+  },
+  {
+    id: "board",
+    palette: "white",
+    heavy: "Then",
+    light: "the board",
+    frame: "browser",
+    steps: [
+      { line: "Every hour gets a bar. The amber ones are short of people, right when the feature race starts.", scene: "gaps" },
+      { line: "Drag someone onto a shift and the card fills straight away, before the server even answers.", scene: "drag" },
+      { line: "Try to put someone where they can't go and it tells you why, in plain words.", scene: "rules" },
+      { line: "Workers get their own view. They ask for an open shift and you approve it in one click.", scene: "requests" },
+    ],
+    link: { label: "Open the schedule", href: APP_URL },
+  },
+  {
+    id: "motion",
+    palette: "ink",
+    heavy: "Motion,",
+    light: "only when something changes",
+    frame: "panel",
+    steps: [
+      { line: "Drop someone on a shift and their face springs into place. The count rolls from 2 to 3.", scene: "motion-drop" },
+      { line: "If the save fails, they slide back towards the staff list.", scene: "motion-rollback" },
+      { line: "A refused drop gets a small shake. Hover never moves anything.", scene: "motion-shake" },
+      { line: "Every timing is a token too, the same in Figma and in the code.", scene: "motion-tokens" },
+    ],
+  },
+  {
+    id: "build",
+    palette: "blue",
+    heavy: "Under",
+    light: "the hood",
+    frame: "panel",
+    steps: [
+      { line: "Nine tables underneath. Times are stored in UTC and shown in the event's timezone.", scene: "data" },
+      {
+        line: "The fun part is the last free place. Two managers drop at once and only one can win, so the shift locks for a moment, checks the rules, then saves.",
+        scene: "race",
+      },
+      {
+        line: "Next.js and strict TypeScript up front, MySQL and Redis behind. One rules module runs in the browser and on the server.",
+        scene: "stack",
+      },
+    ],
+    link: { label: "Read the decisions", href: "/decisions" },
+  },
+  {
+    id: "ai",
+    palette: "paper",
+    heavy: "Shout out",
+    light: "to my buddy Claude",
+    frame: "panel",
+    steps: [
+      { line: "Claude and I built all of this together in about 24 hours.", scene: "ai-team" },
+      {
+        line: "I set it up like a small team: builders for the design system, the API and the board, and critics that scored every piece out of 10.",
+        scene: "ai-critics",
+      },
+      {
+        line: "Anything under 8 went back. The critics caught real bugs, and I made the calls on scope, design and every trade-off.",
+        scene: "ai-calls",
+      },
+    ],
   },
 ];
 
 export const finale = {
-  heavy: "Thanks for scrolling.",
-  light: "Have a go yourself.",
-  stats: [
-    { figure: "112", label: "Tests, run on every push" },
-    { figure: "42", label: "Shifts and 120 people on one board" },
-    { figure: "0", label: "Colours in the app outside the design tokens" },
-  ],
+  heavy: "Have a look",
+  light: "for yourself.",
+  line: "Thanks for scrolling this far. I'd love to talk about what you're building at Parim, and see if we're a match.",
   cta: "Open ParimShift",
   links: [
     { label: "Decisions", href: "/decisions" },

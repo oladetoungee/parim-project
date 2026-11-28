@@ -505,12 +505,98 @@
   animation: story-cue 1600ms var(--easing-standard) infinite;
 }
 
+/* A line that comes in, holds, and leaves: the opening's first two sentences. */
+@keyframes story-say {
+  0% {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  14%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+@keyframes story-fly {
+  from {
+    opacity: 0;
+    transform: translateY(160px) rotate(0deg);
+  }
+}
+
+@keyframes story-float {
+  from {
+    transform: translateY(-6px);
+  }
+  to {
+    transform: translateY(6px);
+  }
+}
+
+/* A new step's picture: comes forward so the change is impossible to miss. */
+@keyframes story-scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+
+@keyframes story-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.story-say {
+  opacity: 0;
+  animation: story-say 2400ms var(--easing-standard) both;
+}
+
+.story-fly {
+  animation: story-fly 1100ms var(--easing-enter) both;
+}
+
+.story-float {
+  animation: story-float 5s ease-in-out infinite alternate;
+}
+
+.story-scene-in {
+  animation: story-scene-in 650ms var(--easing-enter) both;
+}
+
+.story-grow {
+  transform-origin: left;
+  animation: story-grow 700ms var(--easing-enter) both;
+}
+
+/* Wheel and trackpad land on a step instead of between two. */
+html:has(.story) {
+  scroll-snap-type: y proximity;
+}
+
+.story-snap {
+  scroll-snap-align: start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .story-rise,
   .story-device-in,
   .story-pop,
-  .story-cue {
+  .story-cue,
+  .story-fly,
+  .story-float,
+  .story-scene-in,
+  .story-grow {
     animation: none;
+  }
+
+  .story-say {
+    display: none;
   }
 
   .story,

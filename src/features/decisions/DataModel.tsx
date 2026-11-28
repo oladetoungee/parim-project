@@ -2,7 +2,7 @@ type Column = { name: string; type: string; key?: "PK" | "FK" | "FK U" };
 type Table = { name: string; columns: Column[]; links: string };
 
 // Mirrors src/server/db/schema.ts. Kept as data so the page stays a plain server component.
-const tables: Table[] = [
+export const tables: Table[] = [
   {
     name: "event",
     links: "Has many locations, shifts and audit_log rows",

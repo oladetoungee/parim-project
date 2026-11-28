@@ -187,10 +187,14 @@ const dayHours: HourCoverage[] = [
 
 const filledHours = dayHours.map((h) => ({ ...h, assigned: h.needed }));
 
-export function BoardScene() {
+/**
+ * The whole race day. `focus` dims what the step isn't about: "places" lights
+ * the six locations, "gaps" leaves only the four short shifts at full strength.
+ */
+export function BoardScene({ focus = "none", bare = false }: { focus?: "none" | "places" | "gaps"; bare?: boolean }) {
   let n = 0;
   return (
-    <AppChrome>
+    <AppChrome bare={bare}>
       <Toolbar />
       <div className="mt-5 flex">
         <span className="shrink-0 pt-6 text-12 text-muted" style={{ width: GUTTER }}>
@@ -203,15 +207,23 @@ export function BoardScene() {
       <div className="mt-2 border-b border-hairline" />
       {rows.map((row, r) => (
         <div key={row.location} className="relative flex h-[92px] items-center border-b border-hairline">
-          <span className="shrink-0 text-14 font-semibold" style={{ width: GUTTER }}>
+          <span
+            className={cn(
+              "shrink-0 text-14 font-semibold transition-[color,font-size] duration-slow",
+              focus === "places" && "text-20 text-accent",
+            )}
+            style={{ width: GUTTER }}
+          >
             {row.location}
           </span>
           {row.shifts.map(([start, end, role, filled, needed]) => {
-            const delay = 900 + (n++ % 14) * 60;
+            const delay = 300 + (n++ % 14) * 50;
+            const short = filled < needed;
+            const dim = (focus === "gaps" && !short) || focus === "places";
             return (
               <div
                 key={start}
-                className="story-pop absolute"
+                className={cn("story-pop absolute transition-opacity duration-slow", dim && "opacity-25")}
                 style={
                   {
                     left: GUTTER + (start - FIRST_HOUR) * HOUR_W,
@@ -229,6 +241,7 @@ export function BoardScene() {
                   needed={needed}
                   status={statusOf(filled, needed)}
                   people={crew(r * 3 + start, filled)}
+                  selected={focus === "gaps" && short}
                   tabIndex={-1}
                 />
               </div>
@@ -710,7 +723,7 @@ const fan: {
 ];
 
 /** Reads --p, the chapter's scroll progress from 0 to 1, so the fan moves with the page and nothing re-renders. */
-export function SystemScene() {
+export function SystemScene({ open = true }: { open?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -724,9 +737,12 @@ export function SystemScene() {
         return (
           <div
             key={card.status}
-            className="absolute w-[230px]"
+            className="absolute w-[250px]"
             style={{
-              transform: `translate(calc(min(var(--p, 0) * 1.6, 1) * ${offset * 118}px), calc(min(var(--p, 0) * 1.6, 1) * ${Math.abs(offset) * 26}px)) rotate(calc(min(var(--p, 0) * 1.6, 1) * ${offset * 9}deg + ${offset * 3}deg))`,
+              transform: open
+                ? `translate(${offset * 150}px, ${Math.abs(offset) * 30}px) rotate(${offset * 9}deg)`
+                : `rotate(${offset * 3}deg)`,
+              transition: "transform 900ms var(--easing-spring)",
               zIndex: 10 - Math.abs(offset),
             }}
           >
