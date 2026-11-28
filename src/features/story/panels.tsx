@@ -414,12 +414,12 @@ export function RaceScene() {
       />
       <div
         className={cn(
-          "absolute right-16 bottom-14 w-[360px] rounded-8 bg-ink px-5 py-4 text-14 text-canvas shadow-lifted transition-[opacity,translate] duration-slow ease-enter",
+          "absolute right-16 bottom-14 w-[400px] rounded-8 bg-ink px-5 py-4 text-14 text-canvas shadow-lifted transition-[opacity,translate] duration-slow ease-enter",
           phase >= 2 ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
         )}
       >
         <span className="block font-semibold">Gate A just filled</span>
-        Mart Saar got the last place. Isla Walsh is still free.
+        Mart Saar took the last place. Isla Walsh is still free.
       </div>
     </Stage>
   );

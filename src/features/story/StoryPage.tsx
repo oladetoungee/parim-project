@@ -218,7 +218,7 @@ function Montage() {
       <div
         className="story-fly absolute top-[8%] right-[4%] w-[20%] rotate-[6deg]"
         data-theme="light"
-        style={{ animationDelay: "5750ms" }}
+        style={{ animationDelay: "5750ms", color: "var(--text-primary)" }}
       >
         <div className="story-float" style={{ animationDelay: "600ms" }}>
           <Scaled width={300} height={600} className="overflow-visible">
