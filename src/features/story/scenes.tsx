@@ -574,12 +574,53 @@ function Phone({ children }: { children: ReactNode }) {
 }
 
 /** The worker's phone. Sits outside the browser, over its left edge. */
-export function RequestsPhone({ step }: { step: number }) {
+/** A fingertip on a touch screen, as screen recordings show it. "tap" presses down. */
+function Fingertip({ state }: { state: "off" | "hover" | "tap" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute top-1/2 left-1/2 z-20 size-11 rounded-full bg-[rgb(17_17_20/0.28)] ring-2 ring-[rgb(255_255_255/0.85)]",
+        "transition-[opacity,scale,translate] duration-[450ms] ease-standard",
+        state === "off"
+          ? "translate-x-[30px] translate-y-[60px] scale-100 opacity-0"
+          : "-translate-x-1/2 -translate-y-1/2 opacity-100",
+        state === "tap" ? "scale-75" : "scale-100",
+      )}
+    />
+  );
+}
+
+/** A mouse pointer, for the manager's side. "press" clicks. */
+function Pointer({ state }: { state: "off" | "hover" | "press" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="28"
+      height="28"
+      className={cn(
+        "pointer-events-none absolute top-1/2 left-1/2 z-20 transition-[opacity,translate,scale] duration-[500ms] ease-standard",
+        state === "off" ? "translate-x-[80px] translate-y-[90px] opacity-0" : "translate-x-[2px] translate-y-[2px] opacity-100",
+        state === "press" ? "scale-90" : "scale-100",
+      )}
+    >
+      <path
+        d="M4 2l15 11-6.5 1.2L16 21l-3 1.3-3.4-6.9L4 20z"
+        fill="var(--text-primary)"
+        stroke="var(--bg-canvas)"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+export function RequestsPhone({ step, finger = "off" }: { step: number; finger?: "off" | "hover" | "tap" }) {
   const asked = step >= 1;
   const approved = step >= 2;
   return (
     <Phone>
-      <div className="flex flex-1 flex-col gap-4 px-4 pt-3">
+      <div className="relative flex flex-1 flex-col gap-4 px-4 pt-3">
         <p className="font-display text-20 leading-7 tracking-[-0.02em]">
           <span className="font-bold">My</span> <span className="font-light">shifts</span>
         </p>
@@ -602,9 +643,26 @@ export function RequestsPhone({ step }: { step: number }) {
             <Badge status="short" />
           </div>
           <span className="text-14 text-muted tabular">14:00 to 16:00, {approved ? 2 : 1} of 3 filled</span>
-          <Button tabIndex={-1} variant={asked ? "secondary" : "primary"} size="sm" className="w-full">
-            {approved ? "You're on this shift" : asked ? "Requested" : "Request shift"}
-          </Button>
+          <div className="relative">
+            <Button
+              tabIndex={-1}
+              variant={asked ? "secondary" : "primary"}
+              size="sm"
+              className={cn("w-full transition-[scale] duration-instant", finger === "tap" && "scale-[0.97]")}
+            >
+              {approved ? "You're on this shift" : asked ? "Requested" : "Request shift"}
+            </Button>
+            <Fingertip state={finger} />
+          </div>
+        </div>
+        {/* What the worker sees after tapping, then after the manager approves. */}
+        <div
+          className={cn(
+            "absolute inset-x-4 bottom-5 rounded-8 bg-ink px-4 py-3 text-14 text-canvas shadow-lifted transition-[opacity,translate] duration-slow ease-enter",
+            asked ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
+          )}
+        >
+          {approved ? "Approved. You're on Bar 2 at 14:00." : "Request sent. Your manager will see it."}
         </div>
       </div>
     </Phone>
@@ -612,7 +670,7 @@ export function RequestsPhone({ step }: { step: number }) {
 }
 
 /** The manager's request list, in the browser. */
-export function RequestsScene({ step }: { step: number }) {
+export function RequestsScene({ step, pointer = "off" }: { step: number; pointer?: "off" | "hover" | "press" }) {
   const asked = step >= 1;
   const approved = step >= 2;
   return (
@@ -625,6 +683,7 @@ export function RequestsScene({ step }: { step: number }) {
             name="Mari Kask"
             what="Bar staff at Bar 2, 14:00 to 16:00"
             state={approved ? "approved" : "waiting"}
+            pointer={pointer}
             className={cn(
               "transition-[opacity,translate] duration-slow ease-enter",
               asked ? "translate-x-0 opacity-100" : "translate-x-6 opacity-0",
@@ -650,11 +709,13 @@ function RequestRow({
   name,
   what,
   state,
+  pointer = "off",
   className,
 }: {
   name: string;
   what: string;
   state: "waiting" | "approved" | "warn";
+  pointer?: "off" | "hover" | "press";
   className?: string;
 }) {
   return (
@@ -668,9 +729,17 @@ function RequestRow({
       {state === "approved" ? (
         <Badge status="covered" />
       ) : (
-        <Button tabIndex={-1} size="sm" variant="primary">
-          Approve
-        </Button>
+        <span className="relative">
+          <Button
+            tabIndex={-1}
+            size="sm"
+            variant="primary"
+            className={cn("transition-[scale] duration-instant", pointer === "press" && "scale-95")}
+          >
+            Approve
+          </Button>
+          <Pointer state={pointer} />
+        </span>
       )}
     </li>
   );

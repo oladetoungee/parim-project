@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FilmSound } from "@/features/film/sound";
 import { cn } from "@/lib/cn";
-import { APP_URL, FIGMA_URL, chapters, finale, opening, type Chapter, type Palette, type SceneId } from "./content";
+import { APP_URL, FIGMA_URL, bookChapters, chapters, finale, opening, type Chapter, type Palette, type SceneId } from "./content";
 import { BrowserFrame, Scaled } from "./Device";
 import {
   AiCallsScene,
@@ -25,6 +25,22 @@ import {
 } from "./panels";
 import { BoardScene, DragScene, GapsScene, RequestsPhone, RequestsScene, RulesScene, SystemScene } from "./scenes";
 
+/** The data model from Figma, drawn in from the left: the part of /v4 worth keeping. */
+function ErdScene() {
+  return (
+    <div className="flex h-full flex-col justify-center gap-6 px-12">
+      <p className="font-display text-24 tracking-[-0.02em]">
+        <span className="font-bold">ParimShift</span> <span className="font-light">data model</span>
+      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element -- the core of the data model frame from Figma */}
+      <img src="/story/datamodel-core.png" alt="" width={1090} className="film-wipe block h-auto w-full" draggable={false} />
+      <p className="text-16 text-muted">
+        From the Figma file. The full model has nine tables; these are the three a drop writes to.
+      </p>
+    </div>
+  );
+}
+
 const palettes: Record<Palette, CSSProperties> = {
   blue: {
     "--story-bg": "var(--blue-600)",
@@ -36,12 +52,22 @@ const palettes: Record<Palette, CSSProperties> = {
   ink: { "--story-bg": "var(--ink)", "--story-fg": "var(--ink-text)", "--story-muted": "var(--ink-muted)" } as CSSProperties,
 };
 
+type Section = { palette: Palette; steps: number };
+
 /** The opening, the chapters, then the finale. Each entry is one section on the page. */
-const sections: { palette: Palette; steps: number }[] = [
-  { palette: "blue", steps: 1 },
-  ...chapters.map((c) => ({ palette: c.palette, steps: c.steps.length })),
-  { palette: "ink", steps: 1 },
-];
+function sectionsOf(list: Chapter[]): Section[] {
+  return [
+    { palette: "blue", steps: 1 },
+    ...list.map((c) => ({ palette: c.palette, steps: c.steps.length })),
+    { palette: "ink", steps: 1 },
+  ];
+}
+
+/** /v3 tells `chapters`; /v5 tells `bookChapters`. */
+const STORIES = {
+  plain: { chapters, sections: sectionsOf(chapters) },
+  book: { chapters: bookChapters, sections: sectionsOf(bookChapters) },
+};
 
 /** How far you scroll for one step, in vh. */
 const STEP_VH = 85;
@@ -51,7 +77,7 @@ const STEP_VH = 85;
  * Only whole numbers go in state, so scrolling re-renders only when a step
  * or the section changes.
  */
-function useScrollStory() {
+function useScrollStory(sections: Section[]) {
   const refs = useRef<(HTMLElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const [steps, setSteps] = useState<number[]>(() => sections.map(() => 0));
@@ -84,7 +110,7 @@ function useScrollStory() {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, []);
+  }, [sections]);
 
   return { refs, active, steps };
 }
@@ -100,7 +126,8 @@ const COUNTDOWN = 6;
  * at the end. Without it this is /v3, unchanged.
  */
 export function StoryPage({ book = false }: { book?: boolean }) {
-  const { refs, active, steps } = useScrollStory();
+  const { chapters, sections } = book ? STORIES.book : STORIES.plain;
+  const { refs, active, steps } = useScrollStory(sections);
   const sound = useRef<FilmSound | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const toggleSound = () => {
@@ -134,11 +161,7 @@ export function StoryPage({ book = false }: { book?: boolean }) {
             onTurn={book ? flip : undefined}
           />
         ))}
-        <Finale
-          ref={register(sections.length - 1)}
-          auto={book && active === sections.length - 1}
-          onLeave={stopSound}
-        />
+        <Finale ref={register(sections.length - 1)} auto={book && active === sections.length - 1} onLeave={stopSound} />
       </main>
     </div>
   );
@@ -354,7 +377,7 @@ function ChapterSection({
             <Leaves chapter={chapter} leaf={leaf} on={on} />
           ) : (
             <div key={on ? step : "idle"} className="story-scene-in">
-              <Visual chapter={chapter} scene={current.scene} on={on} />
+              <Visual chapter={chapter} step={current} on={on} />
             </div>
           )}
         </div>
@@ -414,7 +437,7 @@ function Leaves({
     <div className="film-stage relative">
       {layers.map((l) => (
         <div key={`leaf-${l.step}`} className={cn("film-page relative rounded-[20px]", l.cls)}>
-          <Visual chapter={chapter} scene={chapter.steps[l.step].scene} on={on} />
+          <Visual chapter={chapter} step={chapter.steps[l.step]} on={on} />
         </div>
       ))}
     </div>
@@ -479,11 +502,13 @@ function Panel({ theme, children }: { theme: "light" | "dark"; children: ReactNo
   );
 }
 
-function Visual({ chapter, scene, on }: { chapter: Chapter; scene: SceneId; on: boolean }) {
-  if (chapter.frame === "browser") {
+function Visual({ chapter, step, on }: { chapter: Chapter; step: Chapter["steps"][number]; on: boolean }) {
+  const scene = step.scene;
+  if ((step.frame ?? chapter.frame) === "browser") {
     const path = scene === "requests" ? "/requests" : "/schedule";
+    const dark = scene === "rules" || scene === "rules-refuse" || scene === "rules-override";
     const frame = (
-      <BrowserFrame path={path} theme={scene === "rules" ? "dark" : "light"} width={W} height={H}>
+      <BrowserFrame path={path} theme={dark ? "dark" : "light"} width={W} height={H}>
         {on ? <ProductScene scene={scene} /> : <ProductScene scene={scene} still />}
       </BrowserFrame>
     );
@@ -510,27 +535,41 @@ function ProductScene({ scene, still = false }: { scene: SceneId; still?: boolea
       return <DragScene step={phase} />;
     case "rules":
       return <RulesScene step={phase} />;
+    case "rules-refuse":
+      return <RulesScene step={Math.min(phase, 1)} />;
+    case "rules-override":
+      return <RulesScene step={still ? 0 : 2} />;
     default:
       return null;
   }
 }
 
+/**
+ * A worker asking for a shift, played like a screen recording: a finger taps
+ * Request on the phone, the request lands in the manager's list, a pointer
+ * clicks Approve, and both screens show the result.
+ */
 function RequestsPair({ still }: { still: boolean }) {
-  const played = usePhases(3, 1200);
-  const phase = still ? 0 : played;
+  const played = usePhases(7, 950);
+  const beat = still ? 0 : played;
+  const phone = beat >= 6 ? 2 : beat >= 3 ? 1 : 0;
+  const board = beat >= 6 ? 2 : beat >= 4 ? 1 : 0;
+  const finger = beat === 1 ? "hover" : beat === 2 ? "tap" : "off";
+  const pointer = beat === 5 ? "press" : beat >= 4 && beat < 6 ? "hover" : "off";
   return (
     <div className="relative pl-[16%]">
       <BrowserFrame path="/requests" width={W} height={H}>
-        <RequestsScene step={phase} />
+        <RequestsScene step={board} pointer={pointer} />
       </BrowserFrame>
       <div
         aria-hidden="true"
         inert
         data-theme="light"
         className="absolute top-1/2 left-0 w-[24%] -translate-y-[44%] drop-shadow-2xl"
+        style={{ color: "var(--text-primary)" }}
       >
         <Scaled width={300} height={600} className="overflow-visible">
-          <RequestsPhone step={phase} />
+          <RequestsPhone step={phone} finger={finger} />
         </Scaled>
       </div>
     </div>
@@ -566,6 +605,8 @@ function PanelScene({ scene }: { scene: SceneId }) {
       return <MotionTokensScene />;
     case "data":
       return <DataScene />;
+    case "erd":
+      return <ErdScene />;
     case "race":
       return <RaceScene />;
     case "stack":
@@ -582,6 +623,31 @@ function PanelScene({ scene }: { scene: SceneId }) {
 }
 
 /* ---------- Finale: straight into the product ---------- */
+
+/** The ring that empties as ParimShift is about to open, with the seconds in the middle. */
+function CountdownRing({ left, total }: { left: number; total: number }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative -mr-3 inline-flex size-12 items-center justify-center" aria-hidden="true">
+      <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90">
+        <circle cx="40" cy="40" r={r} fill="none" stroke="rgb(255 255 255 / 0.3)" strokeWidth="6" />
+        <circle
+          cx="40"
+          cy="40"
+          r={r}
+          fill="none"
+          stroke="var(--white)"
+          strokeWidth="6"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - left / total)}
+          style={{ transition: "stroke-dashoffset 1s linear" }}
+        />
+      </svg>
+      <span className="relative text-16 tabular">{left}</span>
+    </span>
+  );
+}
 
 function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) => void; auto?: boolean; onLeave?: () => void }) {
   const router = useRouter();
@@ -633,9 +699,7 @@ function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) 
           >
             {finale.cta}
             {counting ? (
-              <span className="tabular" aria-hidden="true">
-                {Math.max(0, left)}
-              </span>
+              <CountdownRing left={Math.max(0, left)} total={COUNTDOWN} />
             ) : (
               <span aria-hidden="true" className="transition-transform duration-base ease-standard group-hover:translate-x-1.5">
                 →

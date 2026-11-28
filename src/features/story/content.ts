@@ -19,19 +19,23 @@ export type SceneId =
   | "gaps"
   | "drag"
   | "rules"
+  | "rules-refuse"
+  | "rules-override"
   | "requests"
   | "motion-drop"
   | "motion-rollback"
   | "motion-shake"
   | "motion-tokens"
   | "data"
+  | "erd"
   | "race"
   | "stack"
   | "ai-team"
   | "ai-critics"
   | "ai-calls";
 
-export type Step = { line: string; scene: SceneId };
+/** `frame` lets one step use a different frame from the rest of its chapter. */
+export type Step = { line: string; scene: SceneId; frame?: "browser" | "panel" };
 
 export type Chapter = {
   id: string;
@@ -168,3 +172,58 @@ export const finale = {
     { label: "More about me", href: PORTFOLIO_URL },
   ],
 };
+
+/**
+ * The /v5 story: the /v3 chapters, with errors given their own chapter, the
+ * data model building up from the Figma frame, and motion trimmed so it
+ * doesn't repeat the errors. /v3 keeps `chapters` as it was.
+ */
+export const bookChapters: Chapter[] = chapters.flatMap((c): Chapter[] => {
+  if (c.id === "board") {
+    const board = { ...c, steps: c.steps.filter((s) => s.scene !== "rules") };
+    const errors: Chapter = {
+      id: "errors",
+      palette: "ink",
+      heavy: "When it says no,",
+      light: "it says why",
+      frame: "browser",
+      steps: [
+        {
+          line: "Drop someone where they can't go and the card says why, in plain words, before anything is saved.",
+          scene: "rules-refuse",
+        },
+        {
+          line: "If the server can't save, the person slides back to the staff list and you're told what happened.",
+          scene: "motion-rollback",
+          frame: "panel",
+        },
+        {
+          line: "A softer rule doesn't block you. It asks for a reason, and the reason is kept with the shift.",
+          scene: "rules-override",
+        },
+      ],
+      link: { label: "How the rules work", href: "/decisions" },
+    };
+    return [board, errors];
+  }
+  if (c.id === "motion") {
+    return [{ ...c, palette: "white", steps: c.steps.filter((s) => s.scene !== "motion-rollback") }];
+  }
+  if (c.id === "build") {
+    return [
+      {
+        ...c,
+        steps: c.steps.map((s) =>
+          s.scene === "data"
+            ? {
+                ...s,
+                scene: "erd" as const,
+                line: "Nine tables underneath. Every drop touches three of them: shift, assignment and staff.",
+              }
+            : s,
+        ),
+      },
+    ];
+  }
+  return [c];
+});
