@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { FilmSound } from "@/features/film/sound";
 import { cn } from "@/lib/cn";
 import { APP_URL, FIGMA_URL, chapters, finale, opening, type Chapter, type Palette, type SceneId } from "./content";
 import { BrowserFrame, Scaled } from "./Device";
@@ -87,8 +89,28 @@ function useScrollStory() {
   return { refs, active, steps };
 }
 
-export function StoryPage() {
+/** Length of a page turn between steps. Matches the film-turn keyframes in film.css. */
+const TURN_MS = 950;
+/** Seconds on the last screen before ParimShift opens by itself. */
+const COUNTDOWN = 6;
+
+/**
+ * `book` (used by /v5): inside a chapter, each step turns over like a book
+ * page, with a paper sound when sound is on, and ParimShift opens by itself
+ * at the end. Without it this is /v3, unchanged.
+ */
+export function StoryPage({ book = false }: { book?: boolean }) {
   const { refs, active, steps } = useScrollStory();
+  const sound = useRef<FilmSound | null>(null);
+  const [soundOn, setSoundOn] = useState(false);
+  const toggleSound = () => {
+    sound.current ??= new FilmSound();
+    sound.current.setOn(!soundOn);
+    setSoundOn(!soundOn);
+  };
+  const flip = useCallback((back: boolean) => sound.current?.flip(back), []);
+  // Stable, so the countdown on the last screen isn't restarted by an unrelated re-render.
+  const stopSound = useCallback(() => sound.current?.stop(), []);
   const register = (i: number) => (el: HTMLElement | null) => {
     refs.current[i] = el;
   };
@@ -98,7 +120,7 @@ export function StoryPage() {
       className="story relative isolate min-h-dvh bg-[var(--story-bg)] text-[var(--story-fg)] transition-[background-color,color] duration-[700ms] ease-standard"
       style={palettes[sections[active].palette]}
     >
-      <StoryBar />
+      <StoryBar sound={book ? { on: soundOn, toggle: toggleSound } : undefined} />
       <main>
         <Opening ref={register(0)} />
         {chapters.map((chapter, i) => (
@@ -109,9 +131,14 @@ export function StoryPage() {
             step={steps[i + 1]}
             on={active === i + 1}
             reached={active >= i + 1}
+            onTurn={book ? flip : undefined}
           />
         ))}
-        <Finale ref={register(sections.length - 1)} />
+        <Finale
+          ref={register(sections.length - 1)}
+          auto={book && active === sections.length - 1}
+          onLeave={stopSound}
+        />
       </main>
     </div>
   );
@@ -123,7 +150,7 @@ const pill =
   "inline-flex h-9 items-center rounded-full px-4 text-14 font-medium transition-[background-color,color,opacity,border-color] duration-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--story-fg)]";
 const outline = "border border-[color-mix(in_srgb,var(--story-fg)_35%,transparent)] hover:border-[var(--story-fg)]";
 
-function StoryBar() {
+function StoryBar({ sound }: { sound?: { on: boolean; toggle: () => void } }) {
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between px-5 md:px-8">
       <Link
@@ -134,6 +161,11 @@ function StoryBar() {
         <span className="font-light">Shift</span>
       </Link>
       <nav aria-label="Main" className="flex items-center gap-2">
+        {sound ? (
+          <button type="button" onClick={sound.toggle} aria-pressed={sound.on} className={cn(pill, outline)}>
+            {sound.on ? "Sound on" : "Turn on sound"}
+          </button>
+        ) : null}
         <a href={FIGMA_URL} target="_blank" rel="noreferrer" className={cn(pill, outline, "hidden sm:inline-flex")}>
           Figma
         </a>
@@ -255,10 +287,13 @@ function ChapterSection({
   step,
   on,
   reached,
+  onTurn,
 }: {
   ref: (el: HTMLElement | null) => void;
   chapter: Chapter;
   step: number;
+  /** Set in book mode: steps turn like pages, and this plays the sound. */
+  onTurn?: (back: boolean) => void;
   /** The chapter is the one on screen. Scenes only play then. */
   on: boolean;
   /** The reader has got this far. The words rise in once and stay. */
@@ -271,6 +306,30 @@ function ChapterSection({
     reached ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
   );
   const current = chapter.steps[step];
+  const book = Boolean(onTurn);
+
+  // Book mode remembers the page being turned away, so it can stay on screen while it turns.
+  const [leaf, setLeaf] = useState<{ step: number; from: number | null; back: boolean; turns: number }>({
+    step,
+    from: null,
+    back: false,
+    turns: 0,
+  });
+  if (leaf.step !== step) {
+    setLeaf(
+      book && on
+        ? { step, from: leaf.step, back: step < leaf.step, turns: leaf.turns + 1 }
+        : { step, from: null, back: false, turns: leaf.turns },
+    );
+  }
+  useEffect(() => {
+    if (!leaf.turns || leaf.from === null) return;
+    onTurn?.(leaf.back);
+    const t = window.setTimeout(() => setLeaf((l) => ({ ...l, from: null })), TURN_MS);
+    return () => window.clearTimeout(t);
+    // Only a new turn should play the sound.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaf.turns]);
 
   return (
     <section ref={ref} aria-labelledby={headingId} className="relative" style={{ height: `${n * STEP_VH + 100}vh` }}>
@@ -291,9 +350,13 @@ function ChapterSection({
         </div>
 
         <div className="w-full">
-          <div key={on ? step : "idle"} className="story-scene-in">
-            <Visual chapter={chapter} scene={current.scene} on={on} />
-          </div>
+          {book ? (
+            <Leaves chapter={chapter} leaf={leaf} on={on} />
+          ) : (
+            <div key={on ? step : "idle"} className="story-scene-in">
+              <Visual chapter={chapter} scene={current.scene} on={on} />
+            </div>
+          )}
         </div>
 
         <div className={cn("flex max-w-sm flex-col delay-150", enter)}>
@@ -317,6 +380,44 @@ function ChapterSection({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The pages of a chapter, as a little book. Turning forward, the old page
+ * lifts off its left edge and swings away over the new one; turning back,
+ * the earlier page swings in over the current one. Each page is keyed by its
+ * step, so the one being turned keeps playing while it moves.
+ */
+function Leaves({
+  chapter,
+  leaf,
+  on,
+}: {
+  chapter: Chapter;
+  leaf: { step: number; from: number | null; back: boolean };
+  on: boolean;
+}) {
+  const layers: { step: number; cls: string }[] =
+    leaf.from === null
+      ? [{ step: leaf.step, cls: "" }]
+      : leaf.back
+        ? [
+            { step: leaf.from, cls: "" },
+            { step: leaf.step, cls: "film-turn-in absolute inset-0" },
+          ]
+        : [
+            { step: leaf.step, cls: "film-under" },
+            { step: leaf.from, cls: "film-turn-out absolute inset-0" },
+          ];
+  return (
+    <div className="film-stage relative">
+      {layers.map((l) => (
+        <div key={`leaf-${l.step}`} className={cn("film-page relative rounded-[20px]", l.cls)}>
+          <Visual chapter={chapter} scene={chapter.steps[l.step].scene} on={on} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -482,7 +583,33 @@ function PanelScene({ scene }: { scene: SceneId }) {
 
 /* ---------- Finale: straight into the product ---------- */
 
-function Finale({ ref }: { ref: (el: HTMLElement | null) => void }) {
+function Finale({ ref, auto = false, onLeave }: { ref: (el: HTMLElement | null) => void; auto?: boolean; onLeave?: () => void }) {
+  const router = useRouter();
+  const [left, setLeft] = useState<number | null>(null);
+  const [stayed, setStayed] = useState(false);
+  // Book mode: once the reader reaches the end, count down and open ParimShift, unless they stay.
+  useEffect(() => {
+    if (!auto || stayed) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let remaining = COUNTDOWN;
+    const kick = window.setTimeout(() => setLeft(remaining), 0);
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      remaining -= 1;
+      setLeft(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(id);
+        onLeave?.();
+        router.push(APP_URL);
+      }
+    }, 1000);
+    return () => {
+      window.clearTimeout(kick);
+      window.clearInterval(id);
+      setLeft(null);
+    };
+  }, [auto, stayed, router, onLeave]);
+  const counting = auto && !stayed && left !== null;
   return (
     <section
       ref={ref}
@@ -505,10 +632,28 @@ function Finale({ ref }: { ref: (el: HTMLElement | null) => void }) {
             className="group mt-10 inline-flex h-16 items-center gap-4 rounded-full bg-[var(--blue-600)] pr-6 pl-8 text-20 font-semibold text-[var(--white)] transition-[background-color] duration-base hover:bg-[var(--blue-700)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--blue-400)]"
           >
             {finale.cta}
-            <span aria-hidden="true" className="transition-transform duration-base ease-standard group-hover:translate-x-1.5">
-              →
-            </span>
+            {counting ? (
+              <span className="tabular" aria-hidden="true">
+                {Math.max(0, left)}
+              </span>
+            ) : (
+              <span aria-hidden="true" className="transition-transform duration-base ease-standard group-hover:translate-x-1.5">
+                →
+              </span>
+            )}
           </Link>
+          {counting ? (
+            <p aria-live="polite" className="mt-4 flex items-center gap-4 text-16 text-[var(--story-muted)]">
+              Opening ParimShift in {Math.max(0, left)}.
+              <button
+                type="button"
+                onClick={() => setStayed(true)}
+                className="h-10 rounded-full border border-[color-mix(in_srgb,var(--story-fg)_35%,transparent)] px-5 text-14 font-medium text-[var(--story-fg)] hover:border-[var(--story-fg)]"
+              >
+                Stay here
+              </button>
+            </p>
+          ) : null}
         </div>
         <Link
           href={APP_URL}
