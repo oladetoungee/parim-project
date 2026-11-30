@@ -3,7 +3,7 @@
  * lines, one **blue** word, a blue full stop. `**word**` marks the blue part.
  */
 
-export const APP_URL = "/v3/schedule";
+export const APP_URL = "/schedule";
 export const FIGMA_URL = "https://www.figma.com/design/SV8LCoOm5W4SmQft8zky23/PARIM";
 
 export type Ground = "white" | "paper" | "ink" | "blue";

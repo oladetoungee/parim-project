@@ -11,7 +11,8 @@ import { AppBase } from "@/features/v2/app-base";
 import { AppBar, AppProviders } from "@/features/v2/AppShell";
 import { cn } from "@/lib/cn";
 
-const BASE = "/v3";
+/** The board lives at the top level: /schedule, /people, /requests. */
+const BASE = "";
 
 /**
  * The third layout: a sidebar, the way Deputy and 7shifts do it, so the
@@ -54,7 +55,7 @@ function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-hairline bg-canvas px-4 pt-5 pb-6 lg:flex">
       <Link
-        href={BASE}
+        href={`${BASE}/schedule`}
         className="self-start px-2 font-display text-20 leading-7 tracking-[-0.02em] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="font-bold">Parim</span>
@@ -100,9 +101,8 @@ function Sidebar() {
       <div className="mt-auto flex flex-col gap-3 border-t border-hairline px-2 pt-4">
         <nav aria-label="About this build">
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-12">
-            <AboutLink href={BASE}>The story</AboutLink>
-            <AboutLink href="/decisions">Decisions</AboutLink>
-            <AboutLink href="/system">Design system</AboutLink>
+            <AboutLink href="/story">The story</AboutLink>
+            <AboutLink href="/">Decisions</AboutLink>
             <AboutLink href={FIGMA_URL}>Figma</AboutLink>
           </ul>
         </nav>

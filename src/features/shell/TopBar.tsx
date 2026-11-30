@@ -6,9 +6,8 @@ import { ThemeToggle } from "./ThemeToggle";
 export type Section = "board" | "system" | "decisions";
 
 const links: { href: string; label: string; section: Section }[] = [
-  { href: "/board", label: "Board", section: "board" },
-  { href: "/system", label: "System", section: "system" },
-  { href: "/decisions", label: "Decisions", section: "decisions" },
+  // Old pages and versioned links redirect (next.config.ts).
+  { href: "/schedule", label: "Board", section: "board" },
 ];
 
 type TopBarProps = {

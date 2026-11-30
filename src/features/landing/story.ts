@@ -24,7 +24,7 @@ export const chapters: Chapter[] = [
       "Picture a shift manager on the morning of a race day. There are 42 shifts across six locations and 120 people on the books. The manager needs to see at a glance what is still uncovered and at what time, fill it fast, and never put someone on a shift that breaks a rule.",
       "So the board is a timeline with one row per location. Above it sits a bar for every hour, and the hours that are short of people turn amber. Drag a person from the staff list onto a shift and the board updates straight away. Try to put someone where they can't go and it tells you why, in plain words. Shift workers get their own view of the same board: their shifts, the open ones they can ask for, and nobody else's names.",
     ],
-    see: [{ label: "Open the board", href: "/board" }],
+    see: [{ label: "Open the board", href: "/schedule" }],
   },
   {
     id: "design",
@@ -40,7 +40,6 @@ export const chapters: Chapter[] = [
     ],
     see: [
       { label: "Figma file", href: FIGMA_URL },
-      { label: "The system in code", href: "/system" },
     ],
   },
   {
@@ -66,7 +65,6 @@ export const chapters: Chapter[] = [
       "Under the board there are nine tables: events, locations, roles, staff, licences, shifts, assignments, shift requests and an audit log. Times are stored in UTC and shown in the event's timezone.",
       "The interesting part is the last free place on a shift. If two managers drop different people on it at the same moment, only one of them can win. So assigning someone locks that shift for a few milliseconds, checks the rules, then saves. The second manager is told the shift just filled and who got it. A test fires both requests at once against a real database to prove it.",
     ],
-    see: [{ label: "The diagram", href: "/decisions#data-heading" }],
   },
   {
     id: "frontend",
@@ -119,9 +117,8 @@ export const chapters: Chapter[] = [
     id: "ai",
     title: "How I used AI",
     paragraphs: [
-      "I built this in about a day with Claude Code, set up as a small team: builder agents for the design system, the API and the board, and separate critic agents. I made the calls on scope, design and every trade-off, and the critics caught real bugs. The decisions page has the details.",
+      "I built this in about a day with Claude Code, set up as a small team: builder agents for the design system, the API and the board, and separate critic agents. I made the calls on scope, design and every trade-off, and the critics caught real bugs.",
     ],
-    see: [{ label: "Decisions", href: "/decisions" }],
   },
   {
     id: "production",

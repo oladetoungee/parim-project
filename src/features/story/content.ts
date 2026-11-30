@@ -3,7 +3,7 @@ import { FIGMA_URL, PORTFOLIO_URL, REPO_URL } from "@/features/landing/story";
 export { FIGMA_URL, PORTFOLIO_URL, REPO_URL };
 
 /** Where the story sends people into the product. */
-export const APP_URL = "/v3/schedule";
+export const APP_URL = "/schedule";
 
 export type Palette = "blue" | "white" | "paper" | "ink";
 
@@ -137,7 +137,7 @@ export const chapters: Chapter[] = [
         scene: "stack",
       },
     ],
-    link: { label: "Read the decisions", href: "/decisions" },
+    link: { label: "Read the decisions", href: "/" },
   },
   {
     id: "ai",
@@ -165,8 +165,7 @@ export const finale = {
   line: "Thanks for scrolling this far. I'd love to talk about what you're building at Parim, and see if we're a match.",
   cta: "Open ParimShift",
   links: [
-    { label: "Decisions", href: "/decisions" },
-    { label: "Design system", href: "/system" },
+    { label: "Decisions", href: "/" },
     { label: "Figma", href: FIGMA_URL },
     { label: "Code on GitHub", href: REPO_URL },
     { label: "More about me", href: PORTFOLIO_URL },
@@ -202,7 +201,7 @@ export const bookChapters: Chapter[] = chapters.flatMap((c): Chapter[] => {
           scene: "rules-override",
         },
       ],
-      link: { label: "How the rules work", href: "/decisions" },
+      link: { label: "How the rules work", href: "/" },
     };
     return [board, errors];
   }

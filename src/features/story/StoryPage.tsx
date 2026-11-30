@@ -176,11 +176,11 @@ const pill =
   "inline-flex h-9 items-center rounded-full px-4 text-14 font-medium transition-[background-color,color,opacity,border-color] duration-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--story-fg)]";
 const outline = "border border-[color-mix(in_srgb,var(--story-fg)_35%,transparent)] hover:border-[var(--story-fg)]";
 
-function StoryBar({ sound }: { sound?: { on: boolean; toggle: () => void } }) {
+export function StoryBar({ sound }: { sound?: { on: boolean; toggle: () => void } }) {
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between px-5 md:px-8">
       <Link
-        href="/v3"
+        href="/story"
         className="font-display text-20 leading-7 tracking-[-0.02em] focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <span className="font-bold">Parim</span>
@@ -851,7 +851,7 @@ function CountdownRing({ left, total }: { left: number; total: number }) {
   );
 }
 
-function Finale({
+export function Finale({
   ref,
   auto = false,
   cover = false,
