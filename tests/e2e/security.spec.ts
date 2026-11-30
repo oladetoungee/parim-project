@@ -9,7 +9,7 @@ const expected = {
   "cross-origin-opener-policy": /^same-origin$/,
 };
 
-for (const path of ["/", "/board", "/decisions", "/api/session"]) {
+for (const path of ["/", "/schedule", "/decisions", "/api/session"]) {
   test(`${path} sends the security headers`, async ({ request }) => {
     const response = await request.get(path);
     const headers = response.headers();
@@ -26,8 +26,8 @@ test("the board loads under the CSP with no console errors", async ({ page }) =>
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/board");
-  await expect(page.getByText("shifts covered", { exact: true })).toBeVisible();
+  await page.goto("/schedule");
+  await expect(page.locator("button[data-shift-id]").first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

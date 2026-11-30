@@ -7,7 +7,7 @@ An event shift board and the design system behind it, built by Gbemisola Oladeto
 
 A shift manager staffs a race day: 42 shifts across six locations and 120 people. The board shows which hours are short, lets you drag or keyboard-assign people onto shifts, and refuses anything that breaks a rule (overlaps, the wrong role, an expired SIA licence) or asks for a reason when it bends one (less than 11 hours rest, over 48 hours a week). Shift workers see their own shifts and the open ones they can request.
 
-The home page tells the full story, and `/decisions` has the trade-offs.
+The home page tells the story, the board is at `/schedule`, and `/decisions` has the trade-offs.
 
 ## Stack
 
@@ -43,7 +43,7 @@ pnpm e2e         # Playwright, builds and serves against the test database
 ```
 src/app            pages and API route handlers
 src/components/ui  the design system components
-src/features       board, shell, landing and decisions
+src/features       the board, its app frame, the story, the decisions page and the shell
 src/lib            shared rules, schemas and time helpers
 src/server         database, assign transaction, sessions, security
 tokens             design tokens, mirrored from Figma variables

@@ -8,7 +8,7 @@ async function pick(page: Page, label: string) {
 
 test.beforeEach(async ({ page }) => {
   await signInAs(page, "manager");
-  await page.goto("/board");
+  await page.goto("/schedule");
   await expect(page.getByRole("heading", { name: "Shifts by location" })).toBeAttached();
 });
 

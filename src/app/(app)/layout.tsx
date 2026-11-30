@@ -1,6 +1,6 @@
-import { SidebarShell } from "@/features/v3/SidebarShell";
+import { SidebarShell } from "@/features/app/SidebarShell";
 
-/** The product with a sidebar. The story at /v3 sits outside this group, so it has no app chrome. */
-export default function V3AppLayout({ children }: { children: React.ReactNode }) {
+/** The board, with its sidebar. The story and the decisions sit outside this group. */
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   return <SidebarShell>{children}</SidebarShell>;
 }

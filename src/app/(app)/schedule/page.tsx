@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ScheduleScreen } from "@/features/v2/ScheduleScreen";
+import { ScheduleScreen } from "@/features/app/ScheduleScreen";
 
 export const metadata: Metadata = {
   title: "Schedule, ParimShift",

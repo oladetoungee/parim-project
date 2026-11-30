@@ -1,0 +1,43 @@
+/*
+ * Each chapter paints its own colour, so one sliding past another reads
+ * as a hard, bold cut instead of the page fading through a mix of the two.
+ * The bar along the top follows whichever chapter has the screen (Story.tsx).
+ */
+.story-page [data-palette] {
+  background: var(--story-bg);
+  color: var(--story-fg);
+}
+
+.story-page [data-palette="blue"] {
+  --story-bg: var(--blue-600);
+  --story-fg: var(--white);
+  --story-muted: rgb(255 255 255 / 0.84);
+  --key: var(--white);
+}
+
+.story-page [data-palette="white"] {
+  --story-bg: var(--white);
+  --story-fg: var(--ink);
+  --story-muted: var(--stone-700);
+  --key: var(--blue-600);
+}
+
+.story-page [data-palette="paper"] {
+  --story-bg: var(--paper);
+  --story-fg: var(--ink);
+  --story-muted: var(--stone-700);
+  --key: var(--blue-600);
+}
+
+.story-page [data-palette="ink"] {
+  --story-bg: var(--ink);
+  --story-fg: var(--ink-text);
+  --story-muted: var(--ink-muted);
+  --key: var(--blue-400);
+}
+
+/* A solid bar for chapters whose content runs under it, so the logo and pills never sit on a clashing colour. */
+.story-page[data-bar-solid] > header {
+  background: var(--story-bg);
+  transition: background-color var(--duration-slow) var(--easing-standard);
+}

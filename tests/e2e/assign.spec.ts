@@ -19,10 +19,9 @@ test("a manager assigns someone by keyboard, sees the count go up, then undoes i
   expect(target, "the seed has an open shift").toBeTruthy();
   expect(person, "someone can take it").toBeTruthy();
 
-  await page.goto("/board");
+  await page.goto("/schedule");
   // Narrow the board so that shift is the first one this person can take.
   await page.getByLabel("Location").selectOption(String(target.locationId));
-  await page.getByLabel("Only short shifts").check();
   await page.getByLabel("Role", { exact: true }).selectOption(String(target.roleId));
 
   const card = page.locator(`button[data-shift-id="${target.id}"]`);

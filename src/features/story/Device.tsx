@@ -46,8 +46,8 @@ export function Scaled({
   );
 }
 
-export const SCREEN_W = 1200;
-export const SCREEN_H = 720;
+const SCREEN_W = 1200;
+const SCREEN_H = 720;
 
 const frameShadow: CSSProperties = {
   boxShadow: "0 1px 2px rgb(0 0 0 / 0.12), 0 24px 64px -16px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(0 0 0 / 0.08)",

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PeopleScreen } from "@/features/v2/PeopleScreen";
+import { PeopleScreen } from "@/features/app/PeopleScreen";
 
 export const metadata: Metadata = {
   title: "People, ParimShift",

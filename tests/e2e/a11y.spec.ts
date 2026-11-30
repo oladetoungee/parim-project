@@ -16,11 +16,11 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     for (const role of ["manager", "worker"] as const) {
-      test(`/board as ${role} has no axe violations`, async ({ page }) => {
+      test(`/schedule as ${role} has no axe violations`, async ({ page }) => {
         await signInAs(page, role);
-        await page.goto("/board");
+        await page.goto("/schedule");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByText("shifts covered", { exact: true })).toBeVisible();
+        await expect(page.locator("button[data-shift-id]").first()).toBeVisible();
         if (role === "manager") await expect(page.getByRole("list", { name: "Staff" })).toBeVisible();
         expect(await axe(page)).toEqual([]);
       });
@@ -28,13 +28,13 @@ for (const theme of ["light", "dark"] as const) {
 
     test("the shift drawer has no axe violations", async ({ page }) => {
       await signInAs(page, "manager");
-      await page.goto("/board");
+      await page.goto("/schedule");
       await page.locator("button[data-shift-id]").first().click();
       await expect(page.getByRole("dialog")).toBeVisible();
       expect(await axe(page)).toEqual([]);
     });
 
-    for (const path of ["/", "/system", "/decisions"]) {
+    for (const path of ["/", "/decisions"]) {
       test(`${path} has no axe violations`, async ({ page }) => {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

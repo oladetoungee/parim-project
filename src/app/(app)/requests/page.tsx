@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RequestsScreen } from "@/features/v2/RequestsScreen";
+import { RequestsScreen } from "@/features/app/RequestsScreen";
 
 export const metadata: Metadata = {
   title: "Requests, ParimShift",
