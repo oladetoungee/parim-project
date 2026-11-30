@@ -100,12 +100,15 @@ export function Screens({ drive }: { drive: Drive }) {
       gsap.set(panels, { opacity: 0 });
       tl.to(panels, { opacity: 1, duration: 0.3, stagger: 0.12, ease: "none" });
     } else {
-      const fold = { a: 78 };
+      // How open the sheet is, as a share of its flat width. Animating the width rather than the
+      // fold angle makes it open at a steady pace: near edge-on, a small turn of the angle is a
+      // big jump in width, which read as a snap.
+      const fold = { open: 0.4 };
       // A zigzag: even panels lean back from their left edge, odd ones come forward again.
       const draw = () => {
-        const t = (fold.a * Math.PI) / 180;
-        const cos = Math.cos(t);
-        const sin = Math.sin(t);
+        const cos = fold.open;
+        const a = (Math.acos(Math.min(1, cos)) * 180) / Math.PI;
+        const sin = Math.sqrt(1 - cos * cos);
         const ox = (width - width * cos) / 2;
         let z = 0;
         found.forEach((f, i) => {
@@ -113,7 +116,7 @@ export function Screens({ drive }: { drive: Drive }) {
           gsap.set(f.el, {
             x: ox + f.left * cos - f.left,
             z,
-            rotateY: even ? fold.a : -fold.a,
+            rotateY: even ? a : -a,
             transformOrigin: "0% 50%",
           });
           z += even ? -f.w * sin : f.w * sin;
@@ -121,31 +124,18 @@ export function Screens({ drive }: { drive: Drive }) {
         });
       };
       draw();
-      // Folded, it comes in close to the screen, so it reads big even before it opens.
+      // Folded, it comes in a little close to the screen and turned slightly, then settles
+      // flat as it opens: one movement from start to end, no pause in it.
       gsap.set(sheet, {
         opacity: 0,
-        y: "30vh",
-        scale: narrow ? 1.15 : 1.35,
-        rotateX: 22,
-        rotateY: -28,
+        y: "16vh",
+        scale: narrow ? 1.08 : 1.15,
+        rotateX: 10,
+        rotateY: -12,
       });
-      tl.to(sheet, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0)
-        .to(
-          fold,
-          { a: 0, duration: 2, ease: "power2.inOut", onUpdate: draw },
-          0.35,
-        )
-        .to(
-          sheet,
-          {
-            scale: 1,
-            rotateX: 0,
-            rotateY: 0,
-            duration: 2,
-            ease: "power2.inOut",
-          },
-          0.35,
-        );
+      tl.to(sheet, { opacity: 1, duration: 0.35, ease: "none" }, 0)
+        .to(fold, { open: 1, duration: 2, ease: "sine.inOut", onUpdate: draw }, 0)
+        .to(sheet, { y: 0, scale: 1, rotateX: 0, rotateY: 0, duration: 2, ease: "sine.inOut" }, 0);
     }
     return drive.listen((p) => {
       tl.progress(p);

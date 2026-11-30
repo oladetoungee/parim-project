@@ -74,7 +74,7 @@ export function Intro() {
         trigger: el,
         start: "top top",
         end: `+=${Math.round(T.end * 95)}%`,
-        scrub: 0.6,
+        scrub: 1, // a touch more smoothing, so the unfolding glides
         pin: true,
       },
     });
